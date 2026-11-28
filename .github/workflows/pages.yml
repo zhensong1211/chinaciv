@@ -22,7 +22,7 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - name: 检出代码
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
       # 纯静态站无需 configure-pages（Pages 未启用时它会报 Not Found）。
       # 首次启用尝试用 GITHUB_TOKEN 调创建 API；若返回 403（权限不足），
       # 需在仓库 Settings → Pages → Source 手动选 "GitHub Actions" 一次。
@@ -44,9 +44,9 @@ jobs:
             echo "pages already enabled: $code"
           fi
       - name: 上传站点产物（web/）
-        uses: actions/upload-pages-artifact@v3
+        uses: actions/upload-pages-artifact@v5
         with:
           path: web
       - name: 部署到 GitHub Pages
         id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5
