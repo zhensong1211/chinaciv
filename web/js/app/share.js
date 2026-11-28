@@ -1,6 +1,8 @@
-// Share popover: copy a link to the current view, or download a 1600×900 PNG of it with a caption strip.
+// Share popover: copy a link to the current view, download a 1600×900 PNG of it with a caption strip, or
+// compose a 1080×1440 hometown poster (map centred on the selected city + yields + QR of the link).
 import { drawIcon, hasIcon } from "../icons.js";
 import { icon } from "../ui/icon.js";
+import { composePoster, CREDIT } from "./poster.js";
 
 // The address printed on shared images. Set it to the published site (e.g. "example.com/us-atlas"); when left
 // empty, the page's own host and path are used, except on a local dev server, where SITE_FALLBACK is printed.
@@ -25,7 +27,6 @@ export const IMG_H = 900;
 export const CAPTION_H = 118;
 const SERIF = '"Noto Serif SC", "Source Han Serif SC", "Songti SC", STSong, SimSun, serif';
 const SANS = '-apple-system, "Segoe UI", system-ui, sans-serif';
-const CREDIT = "数据来源：国家统计局、七普、各省统计公报及公开资料";
 
 async function copyText(text) {
   try {
@@ -51,6 +52,21 @@ async function copyText(text) {
 
 function spaced(ctx, px) {
   if ("letterSpacing" in ctx) ctx.letterSpacing = px + "px";
+}
+
+function canvasBlob(cv) {
+  return new Promise((resolve, reject) => cv.toBlob((b) => (b ? resolve(b) : reject(new Error("toBlob failed"))), "image/png"));
+}
+
+async function downloadCanvas(cv, name) {
+  const blob = await canvasBlob(cv);
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = name;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
 }
 
 /**
@@ -204,33 +220,47 @@ function star(ctx, x, y, R, r, color) {
 }
 
 /**
- * opts: {button, getInfo() → composeImage info, fileName() → string, onToast(msg)}
+ * opts: {button, getInfo() → composeImage info, fileName() → string, onToast(msg),
+ *        getPosterInfo() → Promise<composePoster info>, posterFileName() → string}
  */
 export function initShare(opts) {
   const btn = opts.button;
   const pop = document.getElementById("share-pop");
   if (!btn || !pop) return { close() {}, get isOpen() { return false; } };
   let restore = null;
+  let poster = null; // last composed poster canvas
 
   pop.innerHTML = `
     <div class="sp-title">分享此视图</div>
     <button class="sp-item" data-act="copy">${icon("share", "🔗", { size: 16 })}<span>复制链接</span></button>
     <button class="sp-item" data-act="image">${icon("terrain", "🖼️", { size: 16 })}<span>下载图片 <span class="muted">1600×900 PNG</span></span></button>
+    <button class="sp-item" data-act="poster">${icon("y-gold", "🏮", { size: 16 })}<span>生成家乡海报 <span class="muted">1080×1440 竖版 · 含二维码</span></span></button>
+    <div class="sp-poster" hidden><canvas role="img" aria-label="家乡海报预览"></canvas>
+      <div class="sp-row">
+        <button data-act="poster-save">保存海报</button>
+        <button data-act="poster-copy">复制图片</button>
+      </div>
+    </div>
     <div class="sp-status" role="status" aria-live="polite"></div>
     <input class="sp-url" type="text" readonly hidden aria-label="此视图的链接">`;
   const status = pop.querySelector(".sp-status");
   const urlBox = pop.querySelector(".sp-url");
+  const posterBox = pop.querySelector(".sp-poster");
+  const posterCv = posterBox.querySelector("canvas");
 
   function position() {
     const r = btn.getBoundingClientRect();
     const w = pop.offsetWidth || 250;
-    pop.style.top = r.bottom + 8 + "px";
+    const h = pop.offsetHeight || 160;
+    pop.style.top = Math.max(8, Math.min(window.innerHeight - h - 8, r.bottom + 8)) + "px";
     pop.style.left = Math.max(8, Math.min(window.innerWidth - w - 8, r.right - w)) + "px";
   }
   function open() {
     restore = document.activeElement;
     status.textContent = "";
     urlBox.hidden = true;
+    poster = null;
+    posterBox.hidden = true;
     pop.hidden = false;
     btn.setAttribute("aria-expanded", "true");
     position();
@@ -269,19 +299,53 @@ export function initShare(opts) {
       await new Promise((r) => setTimeout(r, 30)); // let the status paint
       try {
         const cv = composeImage(opts.getInfo());
-        const blob = await new Promise((r) => cv.toBlob(r, "image/png"));
-        if (!blob) throw new Error("toBlob failed");
-        const a = document.createElement("a");
-        a.href = URL.createObjectURL(blob);
-        a.download = opts.fileName();
-        document.body.appendChild(a);
-        a.click();
-        a.remove();
-        setTimeout(() => URL.revokeObjectURL(a.href), 4000);
-        status.textContent = `已保存 ${a.download}`;
+        await downloadCanvas(cv, opts.fileName());
+        status.textContent = `已保存 ${opts.fileName()}`;
       } catch (err) {
         console.warn(err);
         status.textContent = "当前浏览器无法生成图片。";
+      }
+    } else if (b.dataset.act === "poster") {
+      if (!opts.getPosterInfo) return;
+      status.textContent = "正在绘制海报…";
+      b.disabled = true;
+      await new Promise((r) => setTimeout(r, 30)); // let the status paint
+      try {
+        const info = await opts.getPosterInfo();
+        poster = composePoster(info);
+        posterCv.width = poster.width;
+        posterCv.height = poster.height;
+        posterCv.getContext("2d").drawImage(poster, 0, 0);
+        posterBox.hidden = false;
+        position();
+        status.textContent = info.city ? `「${info.city.name}」海报已生成` : "全国海报已生成";
+      } catch (err) {
+        console.warn(err);
+        status.textContent = "海报生成失败，请重试。";
+      } finally {
+        b.disabled = false;
+      }
+    } else if (b.dataset.act === "poster-save") {
+      if (!poster) return;
+      try {
+        const name = opts.posterFileName ? opts.posterFileName() : "chinaciv-poster.png";
+        await downloadCanvas(poster, name);
+        status.textContent = `已保存 ${name}`;
+        opts.onToast?.("海报已保存");
+      } catch (err) {
+        console.warn(err);
+        status.textContent = "当前浏览器无法保存图片。";
+      }
+    } else if (b.dataset.act === "poster-copy") {
+      if (!poster) return;
+      try {
+        const blob = await canvasBlob(poster);
+        if (!navigator.clipboard?.write || typeof ClipboardItem === "undefined") throw new Error("no image clipboard");
+        await navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]);
+        status.textContent = "海报已复制，可直接粘贴到聊天窗口";
+        opts.onToast?.("海报已复制");
+      } catch {
+        status.textContent = "此浏览器不支持复制图片，请使用「保存海报」。";
       }
     }
   });

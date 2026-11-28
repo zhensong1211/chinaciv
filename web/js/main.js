@@ -17,8 +17,9 @@ import { createEmitter, createHashState, createModes, createUi, createMapToggles
 import { drawHighlight, drawOverlays, invalidateHighlight, highlightBounds } from "./render/overlays.js";
 import { resourceFilterSig, layerActive, layerError, Z as LAYER_Z } from "./render/map.js";
 import { installExtensions } from "./ext/index.js";
-import { initShare } from "./app/share.js";
+import { initShare, siteLabel } from "./app/share.js";
 import { initHelp } from "./app/help.js";
+import { badgeOf } from "./ext/cityView/districts.js";
 
 const { drawStatic, drawOverlay, OCEAN_BG } = mapRender;
 
@@ -691,10 +692,18 @@ async function main() {
   });
 
   // Renders the current view (minus panels) into an offscreen canvas for the share image.
-  function renderShareMap(target, W, H) {
+  // focus = {x, y, span} (world units) centres the frame on a point at a fixed width instead of the live view;
+  // the poster uses it to frame the selected city's region.
+  function renderShareMap(target, W, H, focus = null) {
     const a = visibleArea();
-    const [cx, cy] = cam.toWorld((a.x0 + a.x1) / 2, (a.y0 + a.y1) / 2);
-    const vw = (a.x1 - a.x0) / cam.scale, vh = (a.y1 - a.y0) / cam.scale;
+    let cx, cy, vw, vh;
+    if (focus) {
+      cx = focus.x; cy = focus.y;
+      vw = focus.span; vh = focus.span * (H / W);
+    } else {
+      [cx, cy] = cam.toWorld((a.x0 + a.x1) / 2, (a.y0 + a.y1) / 2);
+      vw = (a.x1 - a.x0) / cam.scale; vh = (a.y1 - a.y0) / cam.scale;
+    }
     // Lay the frame out at about the on-screen size and render it at a higher pixel ratio, so banners and labels
     // keep the proportions they have on screen instead of shrinking on a 1600 px canvas.
     const k = Math.min(2, Math.max(1, W / Math.max(1, a.x1 - a.x0)));
@@ -772,6 +781,31 @@ async function main() {
     c.fillRect(0, 0, W, H);
   }
 
+  // Poster framing: a regional window on the city, pulled toward the land so a coastal hometown does not spend
+  // half the picture on open water. Inland cities sample land on both sides and stay centred.
+  function posterFocus(city) {
+    const span = 760;
+    const land = (x, y) => {
+      const i = w.grid.cellAt(x, y);
+      return i >= 0 && !w.water[i] && w.raw.owner[i] >= 0;
+    };
+    const axisBias = (dx, dy) => {
+      let plus = 0, minus = 0;
+      for (const t of [0.18, 0.3, 0.42]) {
+        for (const j of [-0.12, 0, 0.12]) {
+          if (land(city.x + (t * dx + j * dy) * span, city.y + (t * dy + j * dx) * span)) plus++;
+          if (land(city.x - (t * dx + j * dy) * span, city.y - (t * dy + j * dx) * span)) minus++;
+        }
+      }
+      return (minus - plus) / (minus + plus + 1); // +1 → pull toward the minus side
+    };
+    return {
+      x: city.x - axisBias(1, 0) * span * 0.18,
+      y: city.y - axisBias(0, 1) * span * 0.18,
+      span,
+    };
+  }
+
   const shareInfo = () => ({
     renderMap: renderShareMap,
     lens: state.lens,
@@ -780,15 +814,33 @@ async function main() {
       : state.selectedState != null ? { kind: "state", name: stateName(state.selectedState) } : null,
   });
   const slug = (s) => String(s).toLowerCase().normalize("NFD").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+  // Poster info: like shareInfo, plus the selected city, its type badge (districts.json loads on demand) and a
+  // map renderer focused on the city's region. Without a selection the poster frames the current view.
+  const getPosterInfo = async () => {
+    url.flush();
+    const city = state.selectedCity || null;
+    if (city && app.data.districts === undefined) await loadData("districts").catch(() => {});
+    const badge = city ? badgeOf(app.data.districts, city.id) ?? null : null;
+    const focus = city ? posterFocus(city) : null;
+    return {
+      ...shareInfo(),
+      city, badge, nation,
+      site: siteLabel(),
+      url: location.href,
+      renderMap: (cv, w2, h2) => renderShareMap(cv, w2, h2, focus),
+    };
+  };
   const share = initShare({
     button: document.getElementById("btn-share"),
     getInfo: shareInfo,
+    getPosterInfo,
     beforeCopy: () => url.flush(),
     fileName: () => {
       const sel = shareInfo().selection;
       const selSlug = sel ? slug(sel.name) : "";
       return `chinaciv-${state.lens?.id || "terrain"}${selSlug ? "-" + selSlug : ""}.png`;
     },
+    posterFileName: () => `chinaciv-poster-${String(state.selectedCity?.name || "全国").replace(/[\\/:*?"<>|]/g, "")}.png`,
     onToast: toast,
   });
 
