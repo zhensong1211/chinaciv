@@ -1,10 +1,35 @@
 # 中国文明（chinaciv）
 
-把真实的中国画成一张 4X 策略游戏地图：六边形地形、城市产出横幅、资源图标、透镜着色、城市视图（市民／区域／经济）、顾问仪表盘、图鉴、分享链接与一键家乡海报（1080×1440 竖版，含城市产出、排名与二维码）。
+[![License: MIT](https://img.shields.io/badge/License-MIT-c9a45c.svg)](LICENSE)
+[![Deploy Pages](https://github.com/zhensong1211/chinaciv/actions/workflows/pages.yml/badge.svg)](https://github.com/zhensong1211/chinaciv/actions/workflows/pages.yml)
+[![Stars](https://img.shields.io/github/stars/zhensong1211/chinaciv?style=social)](https://github.com/zhensong1211/chinaciv/stargazers)
+[![Forks](https://img.shields.io/github/forks/zhensong1211/chinaciv?style=social)](https://github.com/zhensong1211/chinaciv/forks)
+
+> 把真实的中国画成一张 4X 策略游戏地图。
+> China, drawn as a 4X strategy-game map from real public statistics — a Chinese-language replica of Karpathy's *usaciv*.
+
+**在线 demo / Live demo：<https://zhensong1211.github.io/chinaciv/>**（GitHub Pages，main 分支推送后自动部署）
+
+[![中国文明地图首页](docs/preview-map.jpg)](https://zhensong1211.github.io/chinaciv/)
+
+六边形地形、城市产出横幅、资源图标、透镜着色、城市视图（市民／区域／经济）、顾问仪表盘、图鉴、分享链接与一键家乡海报（1080×1440 竖版，含城市产出、排名与二维码）。
 
 本项目是 Andrej Karpathy「usaciv」（<https://karpathy.ai/usaciv/>，MIT 协议）的**中国版复刻**：前端逻辑与布局与原项目保持一致，全部展示内容为中文，数据替换为中国公开数据与注明口径的合成模型。
 
-**在线 demo：<https://zhensong1211.github.io/chinaciv/>**（GitHub Pages，main 分支推送后自动部署）。
+## 亮点
+
+- **真实数据策略地图**：20992 个六边形格（Albers 等积投影），地表覆盖、地貌、河流湖泊与资源图标；300+ 城市产出横幅（粮食／产能／金币／科技／文化）。
+- **透镜系统**：人口密度、人均 GDP、人均可支配收入、房价收入比、通勤、宽带、贸易流量等 22 种着色透镜，附色标与数据来源。
+- **城市视图**：市民就业、区域产业（LQ 专业化）、经济结构六页签；城市类型徽章（如「金融之城」）。
+- **顾问仪表盘**：经济、人口、民生、军事（仅公开口径）等顾问报告。
+- **一键家乡海报**：选中城市即生成 1080×1440 竖版分享图——区域地图、六产出、全国排名、城市徽章、南海诸岛插图与回流二维码，微信可直接粘贴。
+- **零依赖前端**：ES modules + Canvas 2D，无框架、无构建；数据管线为 Node.js .mjs 脚本。
+
+## 家乡海报
+
+分享面板 →「生成家乡海报」：以家乡为中心取景（沿海城市自动向陆地偏移），附产出六宫格、排名与扫码回流链接。
+
+<img src="docs/preview-poster.jpg" width="360" alt="上海家乡海报示例：地图、六产出、排名与二维码">
 
 ## 快速开始
 
@@ -38,6 +63,7 @@ web/                 静态前端（ES modules + Canvas 2D，无框架）
   css/               样式
   js/                渲染、交互、顾问、城市视图、图层等
   data/              构建产物（16 个 JSON + scs.json）
+docs/                预览图（README 首屏地图与家乡海报示例）
 GLOSSARY.md          汉化词汇表与标识符规则（内部 code 保留英文）
 LICENSE              MIT（保留原项目版权声明）
 ```
@@ -61,6 +87,18 @@ LICENSE              MIT（保留原项目版权声明）
 4. **分省驻军与开支**：无公开分省数据，`states` 全部为 null，顾问"军事"页相关表格与地图着色留空并注明原因。
 5. **城市驻军人口**：不设城市驻军图层，"驻军城市"表为空；城镇化率等替代指标仅使用公开统计。
 6. **保留的全国公开总量**：现役员额约 200 万、2025 年国防预算约 1.784 万亿元（占 GDP 约 1.3%）、五大战区机关驻地城市。以上均为官方公开报道口径，并在界面与 `sources.json`（`military_public`）中注明"仅公开信息"。
+
+## 参与贡献
+
+欢迎 Issue 与 PR：数据口径修正（附公开来源）、新透镜、新图层、无障碍与移动端体验优先。汉化用词见 [GLOSSARY.md](GLOSSARY.md)；界面展示文字一律中文，内部 code 保留英文。
+
+## English summary
+
+**chinaciv** renders China as a 4X strategy-game map: 20,992 hex cells (Albers equal-area projection), terrain / land cover / rivers / resources, yield banners for 348 cities (food, production, gold, science, culture), 22 data lenses, a city view (citizens, districts, economy), advisor dashboards, a pedia, search, share links and one-click **hometown posters** (1080×1440 vertical PNG with the city's yields, national ranks and a QR code back to the live view).
+
+It is a Chinese-language replica of Andrej Karpathy's [usaciv](https://karpathy.ai/usaciv/) (MIT): same front-end logic and layout, all display text in Chinese, data replaced with Chinese public statistics (NBS, 7th census, provincial bulletins) plus clearly-labelled synthetic models. Zero-dependency front-end (ES modules + Canvas 2D, no framework, no build); the data pipeline is plain Node.js `.mjs` scripts.
+
+Live demo: <https://zhensong1211.github.io/chinaciv/>. The map is a stylised game map, **not a standard map**; boundaries and names are illustrative only. See the README above for data provenance and the military-content filtering list.
 
 ## 许可
 
