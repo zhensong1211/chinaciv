@@ -4,6 +4,8 @@
 
 本项目是 Andrej Karpathy「usaciv」（<https://karpathy.ai/usaciv/>，MIT 协议）的**中国版复刻**：前端逻辑与布局与原项目保持一致，全部展示内容为中文，数据替换为中国公开数据与注明口径的合成模型。
 
+**在线 demo：<https://zhensong1211.github.io/chinaciv/>**（GitHub Pages，main 分支推送后自动部署）。
+
 ## 快速开始
 
 无需 npm、无需构建步骤，仅需 Node.js（≥18）：
