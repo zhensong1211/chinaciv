@@ -23,8 +23,8 @@ jobs:
     steps:
       - name: 检出代码
         uses: actions/checkout@v4
-      - name: 配置 Pages
-        uses: actions/configure-pages@v5
+      # 纯静态站无需 configure-pages（Pages 未启用时它会报 Not Found）；
+      # 首次启用由 deploy-pages 的 enablement 完成。
       - name: 上传站点产物（web/）
         uses: actions/upload-pages-artifact@v3
         with:
